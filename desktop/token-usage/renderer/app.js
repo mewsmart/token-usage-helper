@@ -910,6 +910,18 @@ for (const id of ["login", "settings-login", "reopen"])
   $(id).onclick = () => act(current?.credentialPending && id !== "reopen" ? "restore" : "login");
 $("restore-connection").onclick = () => act("restore");
 $("settings-reconnect").onclick = () => act("login");
+for (const option of document.querySelectorAll('input[name="theme"]')) {
+  option.checked = option.value === (document.documentElement.dataset.theme || "classic");
+  option.onchange = () => {
+    document.documentElement.dataset.theme = option.value;
+    try {
+      localStorage.setItem("usage.theme", option.value);
+      $("theme-warning").hidden = true;
+    } catch {
+      $("theme-warning").hidden = false;
+    }
+  };
+}
 $("sync").onclick = () => act("sync");
 $("error-retry").onclick = () => act("sync");
 $("error-copy").onclick = async () => {

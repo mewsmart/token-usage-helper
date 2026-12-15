@@ -8,6 +8,7 @@
       content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: https:; connect-src 'none'; base-uri 'none'; form-action 'none'"
     />
     <title>AI Club Token 用量助手</title>
+    <script src="theme.js"></script>
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
@@ -559,6 +560,14 @@
                 退出账号并停止上传
               </button>
             </div>
+          </section>
+          <section class="panel">
+            <h2 id="theme-title">界面主题</h2>
+            <div class="theme-options" role="radiogroup" aria-labelledby="theme-title">
+              <label>经典（默认）<input type="radio" name="theme" value="classic" checked /></label>
+              <label>AI Club<input type="radio" name="theme" value="club" /></label>
+            </div>
+            <p id="theme-warning" class="hint" hidden>无法保存外观设置，本次切换仅在当前窗口生效。</p>
           </section>
           <section class="panel">
             <h2>读取与同步</h2>

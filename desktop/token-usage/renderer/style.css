@@ -1,4 +1,4 @@
-/* AI Club desktop and menu bar */
+/* Shared desktop UI, based on the community mini-program's light design. */
 :root {
   font-family:
     -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei",
@@ -135,12 +135,6 @@ p {
 }
 .shell {
   min-height: 100vh;
-  --line: #dfe9e4;
-  --primary: #05784d;
-  --club-ink: #102821;
-  --club-mint: #74efac;
-  background: #f4f8f6;
-  color: var(--club-ink);
 }
 .sidebar {
   position: fixed;
@@ -150,12 +144,8 @@ p {
   flex-direction: column;
   gap: 0;
   padding: 32px 16px 20px;
-  overflow-y: auto;
-  color: white;
-  --muted: #adcbc0;
-  background:
-    radial-gradient(ellipse at 0 0, #205341, transparent 45%),
-    var(--club-ink);
+  background: #fff;
+  border-right: 1px solid var(--line);
   z-index: 2;
 }
 .brand {
@@ -168,7 +158,6 @@ p {
   width: 44px;
   height: 44px;
   flex: none;
-  border-radius: 12px;
 }
 .brand strong {
   font-size: 17px;
@@ -192,27 +181,24 @@ p {
   align-items: center;
   gap: 12px;
   border: 0;
-  border-radius: 12px;
-  color: #d7e9e1;
+  border-radius: 16px;
   padding: 9px 10px;
-  min-height: 50px;
+  min-height: 58px;
   background: transparent;
   text-align: left;
   font-size: 14px;
   font-weight: 500;
 }
 .tabs button:hover {
-  background: #ffffff12;
+  background: #f6f8f7;
 }
 .tabs button[aria-current="page"] {
-  background: var(--club-mint);
-  color: var(--club-ink);
+  background: var(--green-soft);
+  color: #08794a;
   font-weight: 600;
 }
 .nav-icon {
   display: flex;
-  color: inherit;
-  background: transparent;
   align-items: center;
   justify-content: center;
   width: 36px;
@@ -232,8 +218,7 @@ p {
   margin-top: auto;
   padding: 12px 4px;
   border: 0;
-  background: #ffffff09;
-  color: white;
+  background: transparent;
   text-align: left;
   border-radius: 12px;
 }
@@ -290,7 +275,6 @@ p {
 }
 .app-header {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 18px;
@@ -300,33 +284,6 @@ p {
   font-size: 30px;
   font-weight: 700;
   letter-spacing: -0.03em;
-}
-#page-title::before {
-  content: "AI CLUB  /  TOKEN";
-  display: block;
-  font: 700 10px/1.4 ui-monospace, monospace;
-  letter-spacing: .14em;
-  color: var(--primary);
-  margin-bottom: 4px;
-}
-.sidebar-account:hover {
-  background: #ffffff18;
-}
-.sidebar .avatar {
-  color: var(--club-ink);
-}
-.header-actions .icon-action {
-  border-radius: 12px;
-  gap: 7px;
-  padding-inline: 14px;
-  white-space: nowrap;
-}
-#read-local:not(.primary) {
-  color: var(--primary);
-  border-color: #acd5bf;
-}
-#read-local:not(.primary):hover {
-  background: var(--green-soft);
 }
 .header-actions,
 .actions {
@@ -512,7 +469,7 @@ select {
   display: flex;
   gap: 18px;
   align-items: center;
-  border: 1px solid #b8e8ce;
+  background: #e9f9f0;
   border-radius: 16px;
   padding: 22px;
   min-width: 0;
@@ -610,7 +567,6 @@ select {
 }
 .secondary-metrics {
   display: grid;
-  background: white;
   grid-template-columns: 1fr 1fr;
   border: 1px solid var(--line);
   border-radius: 16px;
@@ -2029,19 +1985,8 @@ body.tray-body {
   box-shadow: 0 1px 2px #11171506;
 }
 .report-card-hero {
-  border-color: #b8e8ce;
-}
-.today-metric,
-.report-card-hero {
-  background:
-    linear-gradient(105deg, #d7f8e5 26%, #d7f8e500 100%),
-    radial-gradient(#24975a38 1px, transparent 1.2px) right top / 12px 12px,
-    #ebfff3;
-}
-.panel,
-.secondary-metrics,
-.report-card {
-  box-shadow: 0 3px 12px #123e2806;
+  border-color: #ccebd9;
+  background: linear-gradient(145deg, #e7f8ef 0%, #f4fcf8 100%);
 }
 .report-card-head {
   display: flex;
@@ -2506,4 +2451,126 @@ body.tray-body {
   .report-share-bar {
     display: none;
   }
+}
+
+/* 本地外观偏好，经典主题沿用上面的默认样式。 */
+.app-header {
+  flex-wrap: wrap;
+}
+.header-actions .icon-action {
+  white-space: nowrap;
+}
+.theme-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+}
+.theme-options label {
+  display: flex;
+  flex: 1 1 170px;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: white;
+  font-size: 14px;
+  cursor: pointer;
+}
+.theme-options label:has(:checked) {
+  border-color: var(--primary);
+  background: var(--green-soft);
+}
+.theme-options input {
+  margin-left: auto;
+  accent-color: var(--primary);
+}
+.theme-options label::before {
+  content: "";
+  width: 46px;
+  height: 30px;
+  border-radius: 6px;
+  border: 1px solid #ccdcd4;
+  background:
+    linear-gradient(#e9f9f0, #e9f9f0) 16px 5px / 25px 10px no-repeat,
+    linear-gradient(90deg, white 11px, #e8eeeb 11px 12px, white 12px);
+}
+.theme-options label:has([value="club"])::before {
+  background:
+    linear-gradient(#74efac, #74efac) 2px 5px / 8px 4px no-repeat,
+    linear-gradient(#d7f8e5, #d7f8e5) 16px 5px / 25px 10px no-repeat,
+    linear-gradient(90deg, #102821 12px, #f4f8f6 12px);
+}
+
+[data-theme="club"] .shell {
+  --line: #dfe9e4;
+  --primary: #05784d;
+  --club-ink: #102821;
+  background: #f4f8f6;
+  color: var(--club-ink);
+}
+[data-theme="club"] .sidebar {
+  overflow-y: auto;
+  color: white;
+  --muted: #adcbc0;
+  background: radial-gradient(ellipse at 0 0, #205341, transparent 45%), var(--club-ink);
+  border-right: 0;
+}
+[data-theme="club"] .tabs button {
+  color: #d7e9e1;
+  border-radius: 12px;
+  min-height: 50px;
+}
+[data-theme="club"] .tabs button:hover,
+[data-theme="club"] .sidebar-account:hover {
+  background: #ffffff18;
+}
+[data-theme="club"] .tabs button[aria-current="page"] {
+  background: #74efac;
+  color: var(--club-ink);
+}
+[data-theme="club"] .nav-icon {
+  color: inherit;
+  background: transparent;
+}
+[data-theme="club"] .sidebar-account {
+  color: white;
+  background: #ffffff09;
+}
+[data-theme="club"] .sidebar .avatar {
+  color: var(--club-ink);
+}
+[data-theme="club"] #page-title::before {
+  content: "AI CLUB  /  TOKEN";
+  display: block;
+  font: 700 10px/1.4 ui-monospace, monospace;
+  letter-spacing: .14em;
+  color: var(--primary);
+  margin-bottom: 4px;
+}
+[data-theme="club"] .header-actions .icon-action {
+  border-radius: 12px;
+  gap: 7px;
+  padding-inline: 14px;
+}
+[data-theme="club"] #read-local:not(.primary) {
+  color: var(--primary);
+  border-color: #acd5bf;
+}
+[data-theme="club"] .secondary-metrics {
+  background: white;
+}
+[data-theme="club"] .today-metric,
+[data-theme="club"] .report-card-hero {
+  border: 1px solid #b8e8ce;
+  background:
+    linear-gradient(105deg, #d7f8e5 26%, #d7f8e500 100%),
+    radial-gradient(#24975a38 1px, transparent 1.2px) right top / 12px 12px,
+    #ebfff3;
+}
+[data-theme="club"] .panel,
+[data-theme="club"] .secondary-metrics,
+[data-theme="club"] .report-card {
+  box-shadow: 0 3px 12px #123e2806;
 }
