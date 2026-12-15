@@ -705,11 +705,12 @@ function render(state) {
   $("settings-reconnect").disabled = state.busy;
   $("settings-login").textContent = state.credentialPending ? "恢复社区连接" : "登录社区";
   $("status").textContent = syncStatus(state);
-  $("sync-label").textContent = state.busy
-    ? "处理中…"
-    : state.linked
-      ? "读取并同步"
-      : "读取本机记录";
+  $("sync").hidden = !state.linked;
+  $("read-local").querySelector("span:last-child").textContent =
+    state.stage === "reading" ? "读取中…" : "读取";
+  $("sync").querySelector("span:last-child").textContent =
+    state.stage === "uploading" ? "同步中…" : "读取并同步";
+  $("read-local").classList.toggle("primary", !state.linked);
   const hasUploadError = renderUploadError(state);
   $("message").hidden =
     hasUploadError ||
@@ -749,6 +750,7 @@ function render(state) {
   $("save-site").disabled = $("site").disabled;
   for (const name of [
     "sync",
+    "read-local",
     "collect",
     "login",
     "settings-login",
@@ -925,7 +927,7 @@ $("error-copy").onclick = async () => {
     $("message").textContent = "未能写入剪贴板，请手动展开「查看详情」复制。";
   }
 };
-$("collect").onclick = () => act("collect");
+$("read-local").onclick = $("collect").onclick = () => act("collect");
 $("cancel").onclick = () => act("cancel");
 $("pause").onclick = () => act("pause");
 $("account").onclick = () => act("board");

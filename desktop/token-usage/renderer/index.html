@@ -106,9 +106,13 @@
           <h1 id="page-title">总览</h1>
           <div class="header-actions">
             <span id="status" class="status">尚未读取</span
-            ><button id="sync" class="primary icon-action">
+            ><button id="read-local" class="primary icon-action" title="仅读取本机记录，本次不上传社区">
+              <span data-icon="folder" aria-hidden="true"></span>
+              <span>读取</span>
+            </button>
+            <button id="sync" class="primary icon-action" hidden>
               <span data-icon="refresh" aria-hidden="true"></span
-              ><span id="sync-label">读取并同步</span>
+              ><span>读取并同步</span>
             </button>
           </div>
         </header>
@@ -505,7 +509,7 @@
             <summary>读取说明</summary>
             <p class="hint">
               无需提供平台账号或 API
-              Key。开启后点击「读取本机记录」或「读取并同步」。仅统计近 90
+              Key。开启后点击「读取」或「读取并同步」。仅统计近 90
               天可解析的记录，不代表完整账单。读取异常时保留上次统计；未发现记录可能是工具未使用、日志缺失或格式暂不支持。
               ZCode 不使用字数估算；Qoder 来源同时读取 Qoder 与 QoderCN（桌面版和 CLI），合并统计；仅记录 Credits 的历史调用不计入 Token，也无法补算。
             </p>

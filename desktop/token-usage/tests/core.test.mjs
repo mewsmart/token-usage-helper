@@ -6,7 +6,7 @@ const id = "11111111-1111-4111-8111-111111111111";
 const snapshot = {
   rows: [
     {
-      date: "2026-09-16",
+      date: todayISO(),
       client: "codex",
       model: "fixture-model",
       input: 80,
@@ -55,6 +55,19 @@ test("login requires browser approval, hashes only on start; no credentials in r
   assert.equal(c.state().linked, true);
   assert.equal(saved.at(-1).token.startsWith("club_usage_"), true);
   assert.equal(calls.filter((x) => x.path.endsWith("/sync")).length, 1);
+  assert.equal(c.state().summary.total, 130);
+});
+test("local read while linked refreshes statistics without calling the community", async () => {
+  const { c, calls, saved } = fixture();
+  await c.start("Test");
+  await c.poll();
+  const before = c.state();
+  calls.length = 0;
+  await c.sync({ upload: false });
+  assert.equal(calls.length, 0);
+  assert.equal(saved.at(-1).pendingUpload, true);
+  assert.equal(c.state().lastSyncedAt, before.lastSyncedAt);
+  assert.equal(c.state().enabled, before.enabled);
   assert.equal(c.state().summary.total, 130);
 });
 test("pause stops upload after an in-flight collection; no automatic sync while paused", async () => {
@@ -152,7 +165,8 @@ test("logout revokes the credential and clears the local account", async () => {
   assert.ok(!saved.at(-1).token);
 });
 test("Shanghai day and week use disjoint normalized counts", () => {
-  const s = summary(snapshot, new Date("2026-09-15T16:01:00Z"));
+  const fixed = { rows: [{ ...snapshot.rows[0], date: "2026-09-16" }] };
+  const s = summary(fixed, new Date("2026-09-15T16:01:00Z"));
   assert.equal(s.today, 130);
   assert.equal(s.week, 130);
   assert.equal(s.month, 130);
