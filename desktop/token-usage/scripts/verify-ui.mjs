@@ -102,7 +102,7 @@ try {
   assert.equal(classicColor, "rgb(255, 255, 255)");
   await page.locator("nav button[data-view=settings]").click();
   const classic = page.getByRole("radio", { name: "经典（默认）" });
-  const club = page.getByRole("radio", { name: "AI Club" });
+  const club = page.getByRole("radio", { name: "Discovery 模式" });
   assert.ok(await classic.isChecked());
   await club.check();
   const clubColor = await sidebarColor();
