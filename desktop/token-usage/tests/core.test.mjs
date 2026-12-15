@@ -1,11 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { UsageController, siteOrigin, summary } from "../core.mjs";
+import { UsageController, siteOrigin, summary, request } from "../core.mjs";
+import { todayISO } from "../renderer/analytics.mjs";
 const id = "11111111-1111-4111-8111-111111111111";
 const snapshot = {
   rows: [
     {
-      date: "2026-09-16",
+      date: todayISO(),
       client: "codex",
       model: "fixture-model",
       input: 80,
@@ -54,6 +55,19 @@ test("login requires browser approval, hashes only on start; no credentials in r
   assert.equal(c.state().linked, true);
   assert.equal(saved.at(-1).token.startsWith("club_usage_"), true);
   assert.equal(calls.filter((x) => x.path.endsWith("/sync")).length, 1);
+  assert.equal(c.state().summary.total, 130);
+});
+test("local read while linked refreshes statistics without calling the community", async () => {
+  const { c, calls, saved } = fixture();
+  await c.start("Test");
+  await c.poll();
+  const before = c.state();
+  calls.length = 0;
+  await c.sync({ upload: false });
+  assert.equal(calls.length, 0);
+  assert.equal(saved.at(-1).pendingUpload, true);
+  assert.equal(c.state().lastSyncedAt, before.lastSyncedAt);
+  assert.equal(c.state().enabled, before.enabled);
   assert.equal(c.state().summary.total, 130);
 });
 test("pause stops upload after an in-flight collection; no automatic sync while paused", async () => {
@@ -151,7 +165,8 @@ test("logout revokes the credential and clears the local account", async () => {
   assert.ok(!saved.at(-1).token);
 });
 test("Shanghai day and week use disjoint normalized counts", () => {
-  const s = summary(snapshot, new Date("2026-09-15T16:01:00Z"));
+  const fixed = { rows: [{ ...snapshot.rows[0], date: "2026-09-16" }] };
+  const s = summary(fixed, new Date("2026-09-15T16:01:00Z"));
   assert.equal(s.today, 130);
   assert.equal(s.week, 130);
   assert.equal(s.month, 130);
@@ -273,4 +288,220 @@ test("a late profile cannot restore a logged out account", async () => {
   assert.equal(c.state().linked, false);
   assert.equal(c.state().avatarUrl, "");
   assert.equal(c.state().nickname, "");
+});
+test("request surfaces underlying cause details and supports custom fetchImpl", async () => {
+  const cause = Object.assign(new Error("connect ETIMEDOUT"), {
+    code: "ETIMEDOUT",
+  });
+  await assert.rejects(
+    () =>
+      request(
+        "https://changzhouai.club",
+        "/api/token-usage/sync",
+        { ok: true },
+        "tok",
+        "POST",
+        async () => {
+          throw new TypeError("fetch failed", { cause });
+        },
+      ),
+    (err) => err.message === "fetch failed (ETIMEDOUT)" && err.cause?.cause === cause,
+  );
+  const ok = await request(
+    "https://changzhouai.club",
+    "/api/token-usage/sync",
+    { ok: true },
+    "tok",
+    "POST",
+    async () =>
+      new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+  );
+  assert.deepEqual(ok, { ok: true });
+});
+test("sync keeps local hours while omitting hours from /api/token-usage/sync payload", async () => {
+  let uploaded;
+  const today = new Date().toISOString().slice(0, 10);
+  const withHours = {
+    version: 1,
+    collector: "club-usage@1",
+    captured_at: new Date().toISOString(),
+    rows: [{ ...snapshot.rows[0], date: today }],
+    hours: [
+      {
+        hour: `${today} 10:00`,
+        clients: ["codex"],
+        models: ["fixture-model"],
+        input: 10,
+        output: 5,
+        cache_read: 0,
+        cache_write: 0,
+      },
+    ],
+  };
+  const { c } = fixture({
+    settings: { token: "tok", enabled: true },
+    collect: async () => withHours,
+    api: async (_site, path, body) => {
+      if (path === "/api/token-usage/sync") uploaded = body;
+      return { ok: true };
+    },
+  });
+  await c.sync();
+  assert.equal(c.state().snapshot.hours.length, 1);
+  assert.equal(Object.hasOwn(uploaded, "hours"), false);
+  assert.equal(uploaded.rows.length, 1);
+});
+test("sync uploads only community-supported sources and keeps new sources local", async () => {
+  let uploaded;
+  const today = new Date().toISOString().slice(0, 10);
+  const mixed = {
+    version: 1,
+    collector: "club-usage@1",
+    captured_at: new Date().toISOString(),
+    rows: [
+      { ...snapshot.rows[0], date: today },
+      {
+        ...snapshot.rows[0],
+        date: today,
+        client: "penguin",
+        model: "penguin-model",
+      },
+    ],
+  };
+  const { c } = fixture({
+    settings: {
+      token: "tok",
+      enabled: true,
+      sources: { codex: true, claude: true, opencode: true, penguin: true },
+    },
+    collect: async () => mixed,
+    api: async (_site, path, body) => {
+      if (path === "/api/token-usage/sync") uploaded = body;
+      return { ok: true };
+    },
+  });
+  await c.sync();
+  assert.equal(uploaded.rows.length, 1);
+  assert.equal(uploaded.rows[0].client, "codex");
+  // 本机快照仍保留新增来源，供总览与报表使用。
+  assert.equal(c.state().snapshot.rows.length, 2);
+  assert.match(c.state().message, /PenguinHarness/);
+  assert.equal(c.state().pendingUpload, false);
+});
+test("sync skips upload when every recorded source is not yet shared", async () => {
+  let uploads = 0;
+  const today = new Date().toISOString().slice(0, 10);
+  const only = {
+    version: 1,
+    collector: "club-usage@1",
+    captured_at: new Date().toISOString(),
+    rows: [
+      {
+        ...snapshot.rows[0],
+        date: today,
+        client: "penguin",
+        model: "penguin-model",
+      },
+    ],
+  };
+  const { c } = fixture({
+    settings: {
+      token: "tok",
+      enabled: true,
+      sources: { codex: true, claude: true, opencode: true, penguin: true },
+    },
+    collect: async () => only,
+    api: async (_site, path) => {
+      if (path === "/api/token-usage/sync") uploads++;
+      return { ok: true };
+    },
+  });
+  await c.sync();
+  assert.equal(uploads, 0);
+  assert.equal(c.state().pendingUpload, false);
+  assert.match(c.state().message, /暂无社区榜单/);
+  assert.equal(c.state().snapshot.rows.length, 1);
+});
+
+test("upload failure preserves pendingUpload, surfaces structured error details, and clears on retry", async () => {
+  const today = todayISO();
+  const snap = {
+    version: 1,
+    collector: "club-usage@1",
+    captured_at: `${today}T10:00:00.000Z`,
+    rows: [
+      {
+        date: today,
+        client: "zcode",
+        model: "glm-5",
+        input: 100,
+        output: 20,
+        cache_read: 0,
+        cache_write: 0,
+        reasoning: 0,
+      },
+    ],
+  };
+  let shouldFail = true;
+  const c = new UsageController({
+    settings: {
+      token: "tok",
+      enabled: true,
+      sources: { zcode: true },
+    },
+    save: async () => {},
+    collect: async () => snap,
+    api: async (_site, path, _body, _token, _method, fetchImpl) => {
+      if (path !== "/api/token-usage/sync") return { ok: true };
+      if (shouldFail) {
+        return await request(
+          "https://changzhouai.club",
+          path,
+          {},
+          "tok",
+          "POST",
+          async () =>
+            new Response(
+              JSON.stringify({
+                message: "统计日期超过服务器当前日期",
+                code: "DATE_OUT_OF_RANGE",
+                client: "zcode",
+                date: "2026-12-14",
+                field: "date",
+                reason: "统计日期超过服务器当前日期 2026-12-13",
+                suggestion: "检查本机系统时间及原始统计记录。",
+              }),
+              {
+                status: 422,
+                headers: {
+                  "content-type": "application/json",
+                  "x-request-id": "req_test_123",
+                },
+              },
+            ),
+        );
+      }
+      return { ok: true };
+    },
+  });
+
+  await c.sync();
+  const failedState = c.state();
+  assert.equal(failedState.pendingUpload, true);
+  assert.equal(failedState.uploadError.httpStatus, 422);
+  assert.equal(failedState.uploadError.serverCode, "DATE_OUT_OF_RANGE");
+  assert.equal(failedState.uploadError.requestId, "req_test_123");
+  assert.equal(failedState.uploadError.client, "zcode");
+  assert.equal(failedState.uploadError.clientLabel, "ZCode");
+  assert.equal(failedState.uploadError.date, "2026-12-14");
+  assert.equal(failedState.uploadError.field, "date");
+  assert.equal(failedState.uploadError.batch.rows, 1);
+
+  shouldFail = false;
+  await c.sync();
+  assert.equal(c.state().pendingUpload, false);
+  assert.equal(c.state().uploadError, null);
 });

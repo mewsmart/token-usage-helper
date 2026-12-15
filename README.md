@@ -33,7 +33,7 @@ npm run build
 - 桌面宿主和原生采集位于 `desktop/token-usage-tauri`。
 - 共享界面和 JavaScript 测试位于 `desktop/token-usage`。
 - 命令行采集器位于 `public/tools`。
-- 新增来源时编辑 `sources.json`，再运行 `node scripts/sync-token-usage-sources.mjs`。社区同步的白名单和数据库规则由服务端维护者配套更新，服务端上线后才发布客户端。
+- 新增来源时编辑 `sources.json`，再运行 `node scripts/sync-token-usage-sources.mjs`。`upload` 表示社区榜单是否已支持该来源：新来源先标 `false`，数据只在本机统计；社区网站的来源白名单、校验规则和数据库迁移上线后再改为 `true`，客户端才会把它纳入上传快照。社区同步的白名单和数据库规则由服务端维护者配套更新。
 
 合并由维护者负责，合并后自动发版，贡献者不需要任何发布凭证。PR 标题会进入更新说明，请按 `feat(范围): 说明` 的格式写清楚改了什么。
 
@@ -57,7 +57,7 @@ npm run build
 
 配置：
 
-- 仓库密钥 `RELEASE_BOT_TOKEN`：流程用它向受保护的 `main` 提交升版。使用仓库管理员名下、只授权本仓库、带 Contents 读写权限的 fine-grained PAT。未配置时，需要升版的运行会失败并提示手动合并升版提交。
+- 环境 `desktop-release` 的密钥 `RELEASE_BOT_TOKEN`：流程用它向受保护的 `main` 提交升版。使用仓库管理员名下、只授权本仓库、带 Contents 读写权限的 fine-grained PAT。它能绕过 `main` 的分支保护，所以放在只允许 `main` 使用的环境里，不要设成仓库密钥，否则有写权限的人在任意分支加一个工作流就能读到。未配置时，需要升版的运行会失败并提示手动合并升版提交。
 - 签名密钥、对象存储和后台账号供环境 `desktop-release` 的任务使用，这个环境只允许 `main` 分支运行，不设审批人。
 
 本地也可运行 `npm run version:set -- 0.5.20` 后执行 `npm run desktop:release -- --version 0.5.20 [--upload | --publish] --notes-file notes.txt`，凭证从 `.env.local` 读取。`--publish` 成功后会推送 `v0.5.20` 的 tag，告诉发布流程这个版本已经发过；本地只发布了当前系统的平台，其他平台不会再由流程补发。应用内更新地址和签名公钥写在 `tauri.conf.json`，更换会导致已安装的客户端无法自动更新。
@@ -66,5 +66,5 @@ Linux 只发布 AppImage，应用内更新也只在 AppImage 上生效；构建�
 
 ### 与社区网站的配合
 
-- 新增统计来源：先在网站仓库更新来源白名单与数据库迁移并上线，再在本仓库改 `sources.json` 并发版。两边的 `sources.json` 应保持一致。
+- 新增统计来源：先在网站仓库更新来源白名单与数据库迁移并上线，再在本仓库把 `sources.json` 的 `upload` 改为 `true` 并发版。服务端未上线前 `upload: false` 的来源只在本机统计，上传快照会自动跳过，不会拖累已支持来源的同步。两边的 `sources.json` 应保持一致。
 - `public/tools/club-usage.mjs` 以本仓库为准，改动发版后同步一份到网站仓库的 `public/tools/`。

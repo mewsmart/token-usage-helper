@@ -1,4 +1,4 @@
-/* Shared desktop UI, based on the community mini-program's light design. */
+/* AI Club desktop and menu bar */
 :root {
   font-family:
     -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei",
@@ -135,6 +135,12 @@ p {
 }
 .shell {
   min-height: 100vh;
+  --line: #dfe9e4;
+  --primary: #05784d;
+  --club-ink: #102821;
+  --club-mint: #74efac;
+  background: #f4f8f6;
+  color: var(--club-ink);
 }
 .sidebar {
   position: fixed;
@@ -144,8 +150,12 @@ p {
   flex-direction: column;
   gap: 0;
   padding: 32px 16px 20px;
-  background: #fff;
-  border-right: 1px solid var(--line);
+  overflow-y: auto;
+  color: white;
+  --muted: #adcbc0;
+  background:
+    radial-gradient(ellipse at 0 0, #205341, transparent 45%),
+    var(--club-ink);
   z-index: 2;
 }
 .brand {
@@ -158,6 +168,7 @@ p {
   width: 44px;
   height: 44px;
   flex: none;
+  border-radius: 12px;
 }
 .brand strong {
   font-size: 17px;
@@ -181,24 +192,27 @@ p {
   align-items: center;
   gap: 12px;
   border: 0;
-  border-radius: 16px;
+  border-radius: 12px;
+  color: #d7e9e1;
   padding: 9px 10px;
-  min-height: 58px;
+  min-height: 50px;
   background: transparent;
   text-align: left;
   font-size: 14px;
   font-weight: 500;
 }
 .tabs button:hover {
-  background: #f6f8f7;
+  background: #ffffff12;
 }
 .tabs button[aria-current="page"] {
-  background: var(--green-soft);
-  color: #08794a;
+  background: var(--club-mint);
+  color: var(--club-ink);
   font-weight: 600;
 }
 .nav-icon {
   display: flex;
+  color: inherit;
+  background: transparent;
   align-items: center;
   justify-content: center;
   width: 36px;
@@ -218,7 +232,8 @@ p {
   margin-top: auto;
   padding: 12px 4px;
   border: 0;
-  background: transparent;
+  background: #ffffff09;
+  color: white;
   text-align: left;
   border-radius: 12px;
 }
@@ -275,6 +290,7 @@ p {
 }
 .app-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 18px;
@@ -284,6 +300,33 @@ p {
   font-size: 30px;
   font-weight: 700;
   letter-spacing: -0.03em;
+}
+#page-title::before {
+  content: "AI CLUB  /  TOKEN";
+  display: block;
+  font: 700 10px/1.4 ui-monospace, monospace;
+  letter-spacing: .14em;
+  color: var(--primary);
+  margin-bottom: 4px;
+}
+.sidebar-account:hover {
+  background: #ffffff18;
+}
+.sidebar .avatar {
+  color: var(--club-ink);
+}
+.header-actions .icon-action {
+  border-radius: 12px;
+  gap: 7px;
+  padding-inline: 14px;
+  white-space: nowrap;
+}
+#read-local:not(.primary) {
+  color: var(--primary);
+  border-color: #acd5bf;
+}
+#read-local:not(.primary):hover {
+  background: var(--green-soft);
 }
 .header-actions,
 .actions {
@@ -469,7 +512,7 @@ select {
   display: flex;
   gap: 18px;
   align-items: center;
-  background: #e9f9f0;
+  border: 1px solid #b8e8ce;
   border-radius: 16px;
   padding: 22px;
   min-width: 0;
@@ -567,6 +610,7 @@ select {
 }
 .secondary-metrics {
   display: grid;
+  background: white;
   grid-template-columns: 1fr 1fr;
   border: 1px solid var(--line);
   border-radius: 16px;
@@ -630,7 +674,7 @@ select {
 }
 .heat-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 180px;
+  grid-template-columns: minmax(0, 1fr) 210px;
   gap: 22px;
 }
 .calendar-section {
@@ -747,13 +791,22 @@ select {
 .day-line {
   display: flex;
   justify-content: space-between;
-  gap: 8px;
+  align-items: baseline;
+  gap: 10px;
   padding: 10px 0;
   border-bottom: 1px solid var(--line);
   font-size: 12px;
 }
 .day-line span {
-  overflow-wrap: anywhere;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.day-line b {
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
 }
 .day-model {
   font-size: 12px;
@@ -1120,6 +1173,96 @@ tbody tr:last-child td {
   color: #8e3e15;
   margin: 14px 0;
 }
+.upload-error {
+  margin: 14px 0;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid #f0c2a8;
+  background: #fff7f2;
+  color: #5c280e;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.upload-error-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.upload-error-head b {
+  font-size: 14px;
+  font-weight: 600;
+  color: #8e3e15;
+}
+.upload-error-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.upload-error-fields,
+.upload-error-meta {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: 10px 0 0;
+}
+.upload-error-fields dt,
+.upload-error-meta dt {
+  color: #8a563c;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.upload-error-fields dd,
+.upload-error-meta dd {
+  margin: 0;
+  word-break: break-word;
+}
+.upload-error-details {
+  margin-top: 10px;
+  border-top: 1px solid #f0d6c6;
+  padding-top: 8px;
+}
+.upload-error-details summary {
+  cursor: pointer;
+  color: #8e3e15;
+  font-weight: 500;
+  user-select: none;
+}
+.upload-error-meta {
+  font-size: 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.source-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.source-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.source-badge.is-error {
+  background: #fde8e2;
+  color: #b42318;
+  border: 1px solid #f6b8aa;
+}
+.source-badge.is-warn {
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #fcd34d;
+}
+#sources-list .setting-row.is-anomaly {
+  border-color: #f3c4b3;
+  background: #fffaf7;
+}
 .setting-row {
   display: flex;
   align-items: center;
@@ -1341,7 +1484,7 @@ footer {
     padding: 20px;
   }
   .heat-layout {
-    grid-template-columns: minmax(0, 1fr) 165px;
+    grid-template-columns: minmax(0, 1fr) 200px;
     gap: 18px;
   }
   .day-total {
@@ -1886,8 +2029,19 @@ body.tray-body {
   box-shadow: 0 1px 2px #11171506;
 }
 .report-card-hero {
-  border-color: #ccebd9;
-  background: linear-gradient(145deg, #e7f8ef 0%, #f4fcf8 100%);
+  border-color: #b8e8ce;
+}
+.today-metric,
+.report-card-hero {
+  background:
+    linear-gradient(105deg, #d7f8e5 26%, #d7f8e500 100%),
+    radial-gradient(#24975a38 1px, transparent 1.2px) right top / 12px 12px,
+    #ebfff3;
+}
+.panel,
+.secondary-metrics,
+.report-card {
+  box-shadow: 0 3px 12px #123e2806;
 }
 .report-card-head {
   display: flex;

@@ -354,6 +354,8 @@ try {
     await page.locator("#account-initial > span").isVisible(),
     false,
   );
+  assert.ok(await page.locator("#sync").isVisible());
+  assert.ok(await page.locator("#read-local").isVisible());
   await page.screenshot({
     path: join(output, "09-profile-avatar.png"),
     fullPage: true,
@@ -573,7 +575,8 @@ try {
   const page = await app.firstWindow();
   await page.locator("#legacy").waitFor();
   assert.equal(await page.locator("#heatmap .unknown").count(), 90);
-  await page.locator("#sync").click();
+  assert.ok(await page.locator("#sync").isHidden());
+  await page.getByRole("button", { name: "读取", exact: true }).click();
   await page.waitForFunction(
     () =>
       document.querySelector("#message").textContent.includes("本机统计已更新"),

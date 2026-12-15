@@ -44,14 +44,31 @@ const configDir =
 const configFile = join(configDir, "config.json");
 // BEGIN GENERATED USAGE SOURCES
 // prettier-ignore
-export const SUPPORTED_CLIENTS = ["codex","claude","opencode","gemini","kimi","qwen","openclaw","dsh","cline","roocode","kilocode","copilot","hermes","pi","goose","droid","workbuddy","zcode","teleagent","qoder","kiro","penguin","antigravity"];
+export const SUPPORTED_CLIENTS = ["codex","claude","opencode","gemini","kimi","qwen","openclaw","dsh","cline","roocode","kilocode","copilot","hermes","pi","goose","droid","workbuddy","zcode","teleagent","qoder","kiro","penguin","stepcode","minimax","raccoon","antigravity","muse","commandcode","mimocode"];
 // prettier-ignore
 export const DEFAULT_CLIENTS = ["codex","claude","opencode"];
 // prettier-ignore
-const LOCAL_CLIENTS = ["zcode","teleagent","qoder","kiro","penguin"];
+const LOCAL_CLIENTS = ["zcode","teleagent","qoder","kiro","penguin","stepcode","minimax","raccoon"];
+// prettier-ignore
+export const UPLOAD_CLIENTS = ["codex","claude","opencode","gemini","kimi","qwen","openclaw","dsh","cline","roocode","kilocode","copilot","hermes","pi","goose","droid","workbuddy","zcode","teleagent","qoder","kiro","antigravity","cursor"];
 // END GENERATED USAGE SOURCES
 const allowedClients = new Set(SUPPORTED_CLIENTS);
 const antigravityClients = ["antigravity", "antigravity-cli", "antigravity-extension"];
+const mimocodeClients = ["micode", "micode-desktop", "mcode"];
+function expandTokscaleClients(clients) {
+  return clients.flatMap((client) =>
+    client === "antigravity"
+      ? antigravityClients
+      : client === "mimocode"
+        ? mimocodeClients
+        : [client],
+  );
+}
+function normalizeTokscaleClient(client) {
+  if (antigravityClients.includes(client)) return "antigravity";
+  if (mimocodeClients.includes(client)) return "mimocode";
+  return client;
+}
 function tokscaleConfigDir(home = homedir(), env = process.env) {
   return (
     env.TOKSCALE_CONFIG_DIR ||
@@ -115,6 +132,9 @@ export async function detectSources(home = homedir(), env = process.env) {
       join(home, p, "projects"),
     ),
     dsh: [env.DSH_HOME || join(home, ".dsh")],
+    muse: [join(home, ".local/share/muse/sessions")],
+    commandcode: [join(home, ".commandcode/projects")],
+    mimocode: [join(env.XDG_DATA_HOME || join(home, ".local/share"), "mimocode")],
     openclaw: [".openclaw", ".clawdbot", ".moltbot", ".moldbot"].map((p) =>
       join(home, p, "agents"),
     ),
@@ -179,9 +199,11 @@ export function normalizeHours(value, now = new Date()) {
     if (!days.has(hour.slice(0, 10))) continue;
     const item = merged.get(hour) || { hour, clients: [], models: [], input: 0, output: 0, cache_read: 0, cache_write: 0 };
     for (const key of ["clients", "models"]) {
-      for (const name of Array.isArray(entry[key]) ? entry[key] : []) {
-        if (typeof name === "string" && name.trim() && !item[key].includes(name.trim()))
-          item[key].push(name.trim().slice(0, 60));
+      for (const rawName of Array.isArray(entry[key]) ? entry[key] : []) {
+        const trimmed = typeof rawName === "string" ? rawName.trim() : "";
+        const name = key === "clients" ? normalizeTokscaleClient(trimmed) : trimmed;
+        if (name && !item[key].includes(name))
+          item[key].push(name.slice(0, 60));
       }
       if (item[key].length > 24) return [];
     }
@@ -233,7 +255,9 @@ export function mergeHours(groups) {
   const hours = [...merged.values()].sort((a, b) => (a.hour < b.hour ? -1 : 1));
   return hours.length <= 48 ? hours : [];
 }
-async function runHourly(executable, group, directory, windowsNpx) {
+async function runHourly(executable, group, directory, windowsNpx, timeoutMs = 180_000) {
+  const waitMs = Math.min(180_000, timeoutMs);
+  if (waitMs <= 0) return [];
   const { until } = dateWindow();
   const start = new Date(`${until}T00:00:00Z`);
   start.setUTCDate(start.getUTCDate() - 1);
@@ -242,9 +266,7 @@ async function runHourly(executable, group, directory, windowsNpx) {
     ...(executable ? [] : ["--yes", COLLECTOR]),
     "hourly",
     "--client",
-    group.clients
-      .flatMap((client) => (client === "antigravity" ? antigravityClients : [client]))
-      .join(","),
+    expandTokscaleClients(group.clients).join(","),
     "--since",
     since,
     "--until",
@@ -277,7 +299,7 @@ async function runHourly(executable, group, directory, windowsNpx) {
     stdout = (stdout + data.toString()).slice(-2_000_000);
   });
   const code = await new Promise((accept) => {
-    const timer = setTimeout(() => child.kill(), 180_000);
+    const timer = setTimeout(() => child.kill(), waitMs);
     child.on("error", () => accept(-1));
     child.on("close", (value) => {
       clearTimeout(timer);
@@ -308,9 +330,7 @@ export function normalizeGraph(graph, now = new Date()) {
     )
       throw new Error("采集日期或数据格式不正确。");
     for (const source of day.clients) {
-      const client = antigravityClients.includes(source.client)
-        ? "antigravity"
-        : source.client;
+      const client = normalizeTokscaleClient(source.client);
       if (
         !allowedClients.has(client) ||
         typeof source.modelId !== "string" ||
@@ -1389,11 +1409,7 @@ export async function collect(
         ...(executable ? [] : ["--yes", COLLECTOR]),
         "graph",
         "--client",
-        batch.clients
-          .flatMap((client) =>
-            client === "antigravity" ? antigravityClients : [client],
-          )
-          .join(","),
+        expandTokscaleClients(batch.clients).join(","),
         "--since",
         batchSince,
         "--until",
@@ -1473,13 +1489,11 @@ export async function collect(
       return snapshot.rows;
     }
 
+    const hourlyBatches = [];
     for (const batch of batches) {
       try {
         rows.push(...(await runBatch(batch)));
-        // 小时数据与日粒度同源同口径（同批次 client、同 --home / CODEX_HOME）；失败静默降级为空。
-        collectedHours.push(
-          ...(await runHourly(executable, batch, directory, windowsNpx)),
-        );
+        hourlyBatches.push(batch);
       } catch (err) {
         const paired =
           batch.clients.every((c) => c === "claude" || c === "opencode") ||
@@ -1488,14 +1502,21 @@ export async function collect(
           for (const client of batch.clients) {
             const single = { clients: [client], home: batch.home };
             rows.push(...(await runBatch(single)));
-            collectedHours.push(
-              ...(await runHourly(executable, single, directory, windowsNpx)),
-            );
+            hourlyBatches.push(single);
           }
         } else {
           throw err;
         }
       }
+    }
+    // 小时数据与日粒度同源同口径（同批次 client、同 --home / CODEX_HOME）；
+    // 在所有日维度批次完成后仅用剩余预算采集，避免挤占日维度采集时间，失败静默降级为空。
+    for (const batch of hourlyBatches) {
+      const leftMs = remainingMs();
+      if (leftMs < 5_000) break;
+      collectedHours.push(
+        ...(await runHourly(executable, batch, directory, windowsNpx, leftMs)),
+      );
     }
 
     rows.sort(
@@ -1519,8 +1540,25 @@ export async function collect(
     await rm(directory, { recursive: true, force: true });
   }
 }
-export async function upload(cfg, snapshot) {
-  const response = await fetch(
+// 上传只带社区榜单已支持的来源（sources.json `upload: true`）；
+// 新增来源与小时数据仅在本机使用，避免服务端整包拒绝。
+export function uploadPayload(snapshot) {
+  const { hours: _hours, ...rest } = snapshot;
+  const rows = rest.rows.filter((row) => UPLOAD_CLIENTS.includes(row.client));
+  const omitted = SUPPORTED_CLIENTS.filter(
+    (id) =>
+      !UPLOAD_CLIENTS.includes(id) &&
+      rest.rows.some((row) => row.client === id),
+  );
+  return { payload: { ...rest, rows }, omitted };
+}
+export async function upload(cfg, snapshot, fetchImpl = fetch) {
+  const { payload, omitted } = uploadPayload(snapshot);
+  if (!payload.rows.length)
+    throw new Error(
+      `当前记录的来源（${omitted.join("、")}）暂无社区榜单支持，未上传；本机统计已保留。`,
+    );
+  const response = await fetchImpl(
     `${validateSite(cfg.site)}/api/token-usage/sync`,
     {
       method: "POST",
@@ -1530,7 +1568,7 @@ export async function upload(cfg, snapshot) {
         "Content-Type": "application/json",
         Authorization: `Bearer ${cfg.token}`,
       },
-      body: JSON.stringify(snapshot),
+      body: JSON.stringify(payload),
     },
   );
   let data;
@@ -1542,7 +1580,7 @@ export async function upload(cfg, snapshot) {
   if (!response.ok)
     throw new Error(data.message || `上传失败（HTTP ${response.status}）。`);
   if (data.ok !== true) throw new Error("网站没有确认同步成功，请稍后重试。");
-  return data;
+  return { ...data, omitted, uploaded: payload.rows.length };
 }
 async function sync() {
   const cfg = await config();
@@ -1554,8 +1592,12 @@ async function sync() {
     );
   const result = await upload(cfg, snapshot);
   console.log(
-    `${new Date().toLocaleString("zh-CN")} ${result.unchanged ? "快照已存在" : "同步成功"} · ${snapshot.rows.length} 条统计 · ${cfg.site}/token-usage`,
+    `${new Date().toLocaleString("zh-CN")} ${result.unchanged ? "快照已存在" : "同步成功"} · ${result.uploaded} 条统计 · ${cfg.site}/token-usage`,
   );
+  if (result.omitted?.length)
+    console.log(
+      `另有 ${result.omitted.length} 个来源（${result.omitted.join("、")}）暂无社区榜单，仅在本机统计。`,
+    );
 }
 async function main() {
   const [command = "help", ...args] = process.argv.slice(2);
