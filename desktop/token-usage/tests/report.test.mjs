@@ -6,6 +6,7 @@ import {
   colorMap,
   pointLabelIndexes,
   axisMax,
+  sparklineDomain,
 } from "../renderer/report.mjs";
 import { valueLabelMode } from "../renderer/trends.mjs";
 
@@ -149,4 +150,23 @@ test("axisMax rounds peak up to clean 4-segment intervals", () => {
   assert.equal(axisMax(1_425_000), 1_600_000);
   assert.equal(axisMax(90), 100);
   assert.equal(axisMax(100), 100);
+});
+
+
+test("sparklineDomain zooms tightly around tiny variation instead of flattening it", () => {
+  // 波动不到 4%：收窄到围绕数据的窄带，而不是 0~1 全量程压成直线
+  const tiny = sparklineDomain([0.897, 0.899, 0.898]);
+  assert.equal(tiny.tiny, true);
+  assert.ok(tiny.hi - tiny.lo < 0.05);
+  assert.ok(tiny.lo < 0.897 && tiny.hi > 0.899);
+  // 恒定值也要有非零量程
+  const flat = sparklineDomain([0.9, 0.9]);
+  assert.equal(flat.tiny, true);
+  assert.ok(flat.hi > flat.lo);
+  // 正常波动保留 25% 上下留白
+  const normal = sparklineDomain([0.5, 0.8]);
+  assert.equal(normal.tiny, false);
+  assert.ok(Math.abs(normal.lo - 0.425) < 1e-9);
+  assert.ok(Math.abs(normal.hi - 0.875) < 1e-9);
+  assert.equal(sparklineDomain([]), null);
 });

@@ -189,10 +189,13 @@ function donut(
 
   // hover 高亮（recharts 同款：悬停项保持原色、其余变暗），同时刷新圆心读数。
   const sliceNodes = new Map();
+  const sliceLabels = new Map();
   const legendItems = new Map();
   const highlight = (name, row = null) => {
     for (const [key, node] of sliceNodes)
       node.setAttribute("fill-opacity", !name || key === name ? "1" : "0.26");
+    for (const [key, node] of sliceLabels)
+      node.setAttribute("opacity", !name || key === name ? "1" : "0.26");
     for (const [key, item] of legendItems)
       item.classList.toggle("hovered", !!name && key === name);
     if (name && row) {
@@ -267,9 +270,9 @@ function donut(
         `${display(slice.name)} · ${exact(slice.tokens)} Token（${percent(slice.share)}）`,
       ),
     );
-    // 「其他」聚合扇区在图例中没有对应行，不参与 hover 联动。
+    // 「其他」聚合扇区在图例中没有对应行：只参与变暗，不响应悬停/点击。
+    sliceNodes.set(slice.name, path);
     if (!slice.other) {
-      sliceNodes.set(slice.name, path);
       path.onmouseenter = () => highlight(slice.name, slice);
       path.onmouseleave = highlightReset;
       if (clickable)
@@ -277,6 +280,23 @@ function donut(
           clickable(activeName === slice.name ? "" : slice.name);
     }
     chart.append(path);
+    // 扇区内嵌百分比：小扇区（<6%）放不下不标，完整读数见右侧图例与悬停浮层。
+    if (slice.share >= 0.06) {
+      const mid = (((start + end) / 2 - 90) * Math.PI) / 180;
+      const r = (outerR + innerR) / 2;
+      const label = svg(
+        "text",
+        {
+          x: round1(cx + r * Math.cos(mid)),
+          y: round1(cy + r * Math.sin(mid) + 3.5),
+          "text-anchor": "middle",
+          class: "donut-slice-label",
+        },
+        `${Math.round(slice.share * 100)}%`,
+      );
+      sliceLabels.set(slice.name, label);
+      chart.append(label);
+    }
   }
   chart.append(centerMain, centerSub);
   host.append(chart, legend);
@@ -922,13 +942,20 @@ function renderHourly(current) {
     item.append(element("strong", value));
     stats.append(item);
   }
-  for (const [key, label, color] of [["showCache", "缓存占比", "#3576b7"], ["showTokens", "Token", "#ce7a26"]]) {
+  for (const [key, label, color] of [
+    ["showCache", "缓存占比（左轴）", "#3576b7"],
+    ["showTokens", "Token（右轴）", "#ce7a26"],
+  ]) {
     const button = element("button");
     const item = element("span");
     const dot = element("i");
     dot.style.backgroundColor = color;
     item.append(dot, document.createTextNode(label));
     button.append(item);
+    button.title =
+      key === "showCache"
+        ? "左轴：缓存命中占比，点击显示或隐藏"
+        : "右轴：Token 用量，点击显示或隐藏";
     button.setAttribute("aria-pressed", String(state[key]));
     button.onclick = () => {
       state[key] = !state[key];
@@ -992,6 +1019,28 @@ function renderBuckets() {
   }
 }
 
+// Sparkline 纵轴缩放域：波动极小时收紧到围绕数据的窄带（并配合上下界标注与
+// 一图两位小数的文案），避免零点几个百分点的波动被压成一条死平直线。
+export function sparklineDomain(values) {
+  const list = Array.isArray(values)
+    ? values.filter((v) => Number.isFinite(v))
+    : [];
+  if (!list.length) return null;
+  const minVal = Math.min(...list);
+  const maxVal = Math.max(...list);
+  const span = maxVal - minVal;
+  const tiny = span < 0.04;
+  const pad = tiny ? Math.max(span * 0.6, 0.005) : span * 0.25;
+  let lo = Math.max(0, minVal - pad);
+  let hi = Math.min(1, maxVal + pad);
+  if (hi - lo < 1e-6) {
+    lo = Math.max(0, minVal - 0.01);
+    hi = Math.min(1, maxVal + 0.01);
+  }
+  if (hi - lo < 1e-6) hi = Math.min(1, lo + 0.02);
+  return { minVal, maxVal, span, tiny, lo, hi };
+}
+
 // 缓存占比迷你趋势：多日时渲染逐日面积折线；单日（如今日档）时渲染命中比例条。
 function renderCacheSparkline() {
   const host = $("report-cache-sparkline");
@@ -1018,40 +1067,75 @@ function renderCacheSparkline() {
   }
   const W = 320;
   const H = 64;
-  const minR = Math.round(Math.min(...points) * 100);
-  const maxR = Math.round(Math.max(...points) * 100);
+  const domain = sparklineDomain(points);
+  const { minVal, maxVal, tiny, lo, hi } = domain;
+  const pct1 = (v) => `${(v * 100).toFixed(1)}%`;
+  const pct0 = (v) => `${Math.round(v * 100)}%`;
+  const fmt = tiny ? pct1 : pct0;
+  const caption = tiny
+    ? minVal === maxVal
+      ? `${rangeLabel()}缓存占比 · 稳定 ${pct1(minVal)}`
+      : `${rangeLabel()}缓存占比波动 · ${pct1(minVal)}–${pct1(maxVal)}`
+    : `${rangeLabel()}缓存占比波动 · ${pct0(minVal)}–${pct0(maxVal)}`;
   const root = svg("svg", {
     viewBox: `0 0 ${W} ${H}`,
-    preserveAspectRatio: "none",
     role: "img",
-    "aria-label": `缓存占比逐日趋势，区间 ${minR}% 至 ${maxR}%`,
+    "aria-label": `缓存占比逐日趋势，区间 ${pct1(minVal)} 至 ${pct1(maxVal)}`,
   });
-  const step = (W - 8) / (days.length - 1 || 1);
-  const minVal = Math.min(...points);
-  const maxVal = Math.max(...points);
-  const span = maxVal - minVal;
-  const lo = span < 0.04 ? Math.max(0, minVal - 0.15) : Math.max(0, minVal - span * 0.25);
-  const hi = span < 0.04 ? Math.min(1, maxVal + 0.08) : Math.min(1, maxVal + span * 0.2);
+  const defs = svg("defs");
+  const grad = svg("linearGradient", {
+    id: "cache-spark-grad",
+    x1: "0",
+    y1: "0",
+    x2: "0",
+    y2: "1",
+  });
+  grad.append(
+    svg("stop", { offset: "0%", "stop-color": "#3576b7", "stop-opacity": "0.24" }),
+    svg("stop", { offset: "100%", "stop-color": "#3576b7", "stop-opacity": "0.02" }),
+  );
+  defs.append(grad);
+  root.append(defs);
+  const step = (W - 12) / (days.length - 1 || 1);
+  const yOf = (ratio) => round1(H - 6 - (H - 12) * ((ratio - lo) / (hi - lo)));
   const coords = [];
   days.forEach((d, i) => {
     if (d.cacheRatio === null) return;
-    const norm = hi > lo ? (d.cacheRatio - lo) / (hi - lo) : 0.5;
-    coords.push([round1(4 + i * step), round1(H - 8 - (H - 18) * norm)]);
+    coords.push([round1(6 + i * step), yOf(d.cacheRatio)]);
   });
   const first = coords[0];
   const last = coords[coords.length - 1];
   const area = `M ${first[0]} ${H - 4} L ${coords.map(([px, py]) => `${px} ${py}`).join(" L ")} L ${last[0]} ${H - 4} Z`;
+  // 实际上下界参考线（波动极小时它们贴近折线，配合图注的两位小数读出真实差距）。
+  for (const [val, dash] of [
+    [minVal, "2 3"],
+    [maxVal, "2 3"],
+  ]) {
+    const y = yOf(val);
+    root.append(
+      svg("line", {
+        x1: 6,
+        x2: W - 6,
+        y1: y,
+        y2: y,
+        stroke: "#cdd9ee",
+        "stroke-width": 1,
+        "stroke-dasharray": dash,
+        "vector-effect": "non-scaling-stroke",
+      }),
+    );
+  }
   root.append(
     svg("line", {
-      x1: 4,
-      x2: W - 4,
-      y1: round1(H / 2),
-      y2: round1(H / 2),
+      x1: 6,
+      x2: W - 6,
+      y1: round1((yOf(minVal) + yOf(maxVal)) / 2),
+      y2: round1((yOf(minVal) + yOf(maxVal)) / 2),
       stroke: "#e2ebe6",
       "stroke-dasharray": "3 3",
       "vector-effect": "non-scaling-stroke",
     }),
-    svg("path", { d: area, fill: "#3576b71c" }),
+    svg("path", { d: area, fill: "url(#cache-spark-grad)" }),
     svg("polyline", {
       points: coords.map(([px, py]) => `${px},${py}`).join(" "),
       fill: "none",
@@ -1059,16 +1143,46 @@ function renderCacheSparkline() {
       "stroke-width": 2,
       "vector-effect": "non-scaling-stroke",
       "stroke-linejoin": "round",
+      "stroke-linecap": "round",
     }),
-  );
-  host.append(
-    element(
-      "span",
-      `${rangeLabel()}缓存占比波动 · ${minR === maxR ? `${maxR}%` : `${minR}%–${maxR}%`}`,
-      "sparkline-note",
+    svg("circle", {
+      cx: first[0],
+      cy: first[1],
+      r: 2.2,
+      fill: "#8bb6e6",
+      stroke: "#ffffff",
+      "stroke-width": 1,
+    }),
+    svg("circle", {
+      cx: last[0],
+      cy: last[1],
+      r: 3,
+      fill: "#3576b7",
+      stroke: "#ffffff",
+      "stroke-width": 1.5,
+    }),
+    svg(
+      "text",
+      {
+        x: W - 6,
+        y: 10,
+        "text-anchor": "end",
+        class: "sparkline-axis-label",
+      },
+      fmt(maxVal),
     ),
-    root,
+    svg(
+      "text",
+      {
+        x: W - 6,
+        y: H - 3,
+        "text-anchor": "end",
+        class: "sparkline-axis-label",
+      },
+      fmt(minVal),
+    ),
   );
+  host.append(element("span", caption, "sparkline-note"), root);
 }
 
 function invalidate() {
